@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sheenlac Dealer AI - Agent Dashboard</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; display: flex; height: 100vh; background: #f4f4f2; }
+  #list { width: 320px; background: #fff; border-right: 1px solid #ddd; overflow-y: auto; }
+  #list h2 { font-size: 14px; padding: 12px; margin: 0; border-bottom: 1px solid #eee; }
+  .convo { padding: 12px; border-bottom: 1px solid #eee; cursor: pointer; }
+  .convo:hover { background: #f0f0f0; }
+  .convo.escalated { border-left: 4px solid #d85a30; background: #fdf1ec; }
+  .convo .dealer { font-weight: bold; }
+  .convo .reason { font-size: 12px; color: #d85a30; }
+  #chat { flex: 1; display: flex; flex-direction: column; padding: 16px; }
+  #messages { flex: 1; overflow-y: auto; margin-bottom: 12px; }
+  .msg { margin: 6px 0; padding: 8px 12px; border-radius: 8px; max-width: 60%; }
+  .msg.user { background: #e6f1fb; align-self: flex-start; }
+  .msg.assistant { background: #eaf3de; align-self: flex-end; margin-left: auto; }
+  #replyBox { display: flex; gap: 8px; }
+  #replyBox input { flex: 1; padding: 8px; }
+  #replyBox button { padding: 8px 16px; }
+  .empty { color: #888; padding: 20px; }
+</style>
+</head>
+<body>
+<div id="list"><h2>Conversations</h2><div id="convoList" class="empty">Loading...</div></div>
+<div id="chat">
+  <div id="messages" class="empty">Select a conversation on the left</div>
+  <div id="replyBox" style="display:none">
+    <input id="replyInput" placeholder="Type a reply to the dealer...">
+    <button onclick="sendReply()">Send</button>
+  </div>
+</div>
+
+<script>
+let currentDealer = null;
+
+async function loadList() {
+  const res = await fetch('/api/conversations');
+  const convos = await res.json();
+  const listEl = document.getElementById('convoList');
+  if (!convos.length) { listEl.className = 'empty'; listEl.textContent = 'No conversations yet.'; return; }
+  listEl.className = '';
+  listEl.innerHTML = convos.map(c => `
+    <div class="convo ${c.escalated ? 'escalated' : ''}" onclick="openConvo('${c.dealer_id}')">
+      <div class="dealer">${c.dealer_id}</div>
+      ${c.escalated ? `<div class="reason">Needs human: ${c.reason || ''}</div>` : '<div style="font-size:12px;color:#888">Handled by AI</div>'}
+    </div>`).join('');
+}
+
+async function openConvo(dealer_id) {
+  currentDealer = dealer_id;
+  const res = await fetch('/api/conversations/' + dealer_id);
+  const convo = await res.json();
+  const msgEl = document.getElementById('messages');
+  msgEl.className = '';
+  msgEl.style.display = 'flex';
+  msgEl.style.flexDirection = 'column';
+  msgEl.innerHTML = convo.messages.map(m => {
+    const text = typeof m.content === 'string' ? m.content : '[tool interaction]';
+    return `<div class="msg ${m.role}">${text}</div>`;
+  }).join('');
+  document.getElementById('replyBox').style.display = convo.escalated ? 'flex' : 'none';
+}
+
+async function sendReply() {
+  const input = document.getElementById('replyInput');
+  if (!currentDealer || !input.value.trim()) return;
+  await fetch('/api/conversations/' + currentDealer + '/reply', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ message: input.value })
+  });
+  input.value = '';
+  await openConvo(currentDealer);
+  await loadList();
+}
+
+loadList();
+setInterval(loadList, 5000);
+</script>
+</body>
+</html>

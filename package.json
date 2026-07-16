@@ -1,0 +1,19 @@
+{
+  "name": "sheenlac-dealer-ai",
+  "version": "1.0.0",
+  "description": "AI assistant for handling Sheenlac dealer queries with human escalation",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "dotenv": "^16.4.5",
+    "body-parser": "^1.20.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
